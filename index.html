@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smarte Einkaufsliste</title>
+    <style>
+        :root {
+            --protein: #e74c3c;
+            --sut: #3498db;
+            --sebze: #2ecc71;
+            --meyve: #f1c40f;
+            --bakliyat: #e67e22;
+            --icecek: #9b59b6;
+            --hazir: #34495e;
+            --alkol: #1abc9c;
+            --ev: #7f8c8d;
+            --kisisel: #fd79a8;
+            --bebek: #81ecec;
+            --hayvan: #636e72;
+            --ekmek: #fab1a0;
+            --dondurulmus: #74b9ff;
+            --sosbaharat: #d35400;
+            --primary: #4834d4;
+            --star: #f1c40f;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #e0e5ec;
+            display: flex; justify-content: center; padding: 20px; margin: 0;
+            color: #2f3542;
+        }
+
+        .app-card {
+            background: #f1f3f6;
+            width: 100%; max-width: 500px;
+            border-radius: 35px; padding: 25px;
+            box-shadow: 20px 20px 60px #bebebe, -20px -20px 60px #ffffff;
+        }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .lang-btn { border: none; background: white; padding: 8px 12px; border-radius: 12px; cursor: pointer; font-weight: bold; box-shadow: 2px 2px 5px #cbcbcb; }
+        .lang-btn.active { background: var(--primary); color: white; }
+
+        .progress-container { height: 10px; background: #d1d9e6; border-radius: 5px; margin-bottom: 20px; box-shadow: inset 2px 2px 5px #b8b9be; }
+        #progress { height: 100%; background: var(--sebze); width: 0%; border-radius: 5px; transition: 0.5s; }
+
+        .input-section { background: #f1f3f6; padding: 20px; border-radius: 20px; box-shadow: inset 4px 4px 10px #d1d9e6, inset -4px -4px 10px #ffffff; margin-bottom: 25px; }
+        .row { display: flex; gap: 8px; margin-bottom: 8px; }
+        input, select { border: none; padding: 12px; border-radius: 10px; background: #f1f3f6; box-shadow: inset 2px 2px 5px #b8b9be, inset -2px -2px 5px #fff; width: 100%; outline: none; font-size: 14px; }
+        
+        .add-btn { flex: 3; background: var(--primary); color: white; border: none; padding: 15px; border-radius: 12px; font-weight: bold; cursor: pointer; }
+        .share-btn { flex: 1; background: #2f3542; color: white; border: none; border-radius: 12px; cursor: pointer; font-size: 1.2rem; }
+
+        .category-group { margin-top: 20px; }
+        .cat-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #d1d9e6; padding-bottom: 5px; margin-bottom: 10px; }
+        .cat-title { font-weight: 800; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
+        .clean-cat { font-size: 0.7rem; color: #e74c3c; cursor: pointer; font-weight: bold; }
+
+        .item-card {
+            background: #f1f3f6; padding: 12px 18px; border-radius: 18px;
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; box-shadow: 4px 4px 8px #d1d9e6, -4px -4px 8px #ffffff;
+            transition: 0.2s; cursor: pointer; border-left: 6px solid #ccc;
+        }
+        
+        .item-card.done { opacity: 0.5; filter: grayscale(0.8); }
+        .item-card.done .item-name { text-decoration: line-through; color: #7f8c8d; }
+
+        .item-card.priority { background: #fffbe6; }
+        .star-icon { color: #ccc; margin-right: 8px; font-size: 1.1rem; }
+        .star-icon.active { color: var(--star); }
+
+        .delete-btn { color: #e74c3c; font-weight: bold; font-size: 1.3rem; padding-left: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <div class="header">
+        <h2 id="ui-title" style="margin:0; font-size:1.2rem; color:var(--primary)">Smarte Einkaufsliste</h2>
+        <div class="langs">
+            <button class="lang-btn" onclick="setLang('tr')">TR</button>
+            <button class="lang-btn" onclick="setLang('en')">EN</button>
+            <button class="lang-btn" onclick="setLang('de')">DE</button>
+        </div>
+    </div>
+
+    <div class="progress-container"><div id="progress"></div></div>
+
+    <div class="input-section">
+        <div class="row">
+            <input type="text" id="itemName" placeholder="Artikel...">
+            <input type="text" id="itemAmount" placeholder="Menge" style="width: 70px;">
+        </div>
+        <div class="row">
+            <select id="itemCat"></select>
+            <button id="starBtn" onclick="togglePriorityDraft()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">☆</button>
+        </div>
+        <div class="row" style="margin-top:5px;">
+            <button class="add-btn" onclick="addItem()" id="ui-add">Hinzufügen</button>
+            <button class="share-btn" onclick="shareList()">📤</button>
+        </div>
+    </div>
+
+    <input type="text" id="search" placeholder="Suchen..." oninput="render()" style="margin-bottom: 15px;">
+
+    <div id="listDisplay"></div>
+</div>
+
+<script>
+    const categories = {
+        protein: { tr: "Protein (Et/Tavuk/Balık)", en: "Protein (Meat/Poultry/Fish)", de: "Protein (Fleisch/Geflügel/Fisch)", color: "var(--protein)" },
+        sut: { tr: "Süt Ürünleri", en: "Dairy Products", de: "Milchprodukte", color: "var(--sut)" },
+        sebze: { tr: "Sebze", en: "Vegetables", de: "Gemüse", color: "var(--sebze)" },
+        meyve: { tr: "Meyve", en: "Fruit", de: "Obst", color: "var(--meyve)" },
+        bakliyat: { tr: "Bakliyat", en: "Legumes", de: "Hülsenfrüchte", color: "var(--bakliyat)" },
+        sosbaharat: { tr: "Sos ve Baharatlar", en: "Sauces and Spices", de: "Soßen und Gewürze", color: "var(--sosbaharat)" },
+        icecekler: { tr: "İçecekler", en: "Drinks", de: "Getränke", color: "var(--icecek)" },
+        hazir: { tr: "Hazır Yemekler", en: "Ready Meals", de: "Fertiggerichte", color: "var(--hazir)" },
+        alkol: { tr: "Alkol", en: "Alcohol", de: "Alkohol", color: "var(--alkol)" },
+        ev: { tr: "Ev İçin Her Şey", en: "Home Supplies", de: "Haushalt", color: "var(--ev)" },
+        kisisel: { tr: "Kişisel Bakım", en: "Personal Care", de: "Körperpflege", color: "var(--kisisel)" },
+        bebek: { tr: "Bebek Bakımı", en: "Baby Care", de: "Babypflege", color: "var(--bebek)" },
+        hayvan: { tr: "Hayvan Bakımı", en: "Pet Care", de: "Haustierpflege", color: "var(--hayvan)" },
+        ekmek: { tr: "Ekmek", en: "Bread", de: "Brot", color: "var(--ekmek)" },
+        dondurulmus: { tr: "Dondurulmuş Ürün", en: "Frozen Food", de: "Tiefkühlkost", color: "var(--dondurulmus)" }
+    };
+
+    const langUI = {
+        tr: { title: "Market Listesi", add: "Ekle", clean: "Temizle", search: "Ara...", item: "Ürün adı...", amount: "Miktar", copied: "Kopyalandı!" },
+        en: { title: "Shopping List", add: "Add", clean: "Clear", search: "Search...", item: "Item name...", amount: "Qty", copied: "Copied!" },
+        de: { title: "Smarte Einkaufsliste", add: "Hinzufügen", clean: "Löschen", search: "Suchen...", item: "Artikel...", amount: "Menge", copied: "Kopiert!" }
+    };
+
+    // Varsa kayıtlı dil, yoksa varsayılan Almanca (de)
+    let currentLang = localStorage.getItem('appLang') || 'de';
+    let items = JSON.parse(localStorage.getItem('ultraFinalMarketDataV2')) || [];
+    let isPriorityDraft = false;
+
+    function setLang(l) { currentLang = l; localStorage.setItem('appLang', l); updateUI(); }
+
+    function updateUI() {
+        const ui = langUI[currentLang];
+        document.getElementById('ui-title').innerText = ui.title;
+        document.getElementById('ui-add').innerText = ui.add;
+        document.getElementById('search').placeholder = ui.search;
+        document.getElementById('itemName').placeholder = ui.item;
+        document.getElementById('itemAmount').placeholder = ui.amount;
+        
+        const select = document.getElementById('itemCat');
+        select.innerHTML = '';
+        for (let key in categories) {
+            let opt = document.createElement('option');
+            opt.value = key;
+            opt.innerText = categories[key][currentLang];
+            select.appendChild(opt);
+        }
+        
+        document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.innerText.toLowerCase() === currentLang));
+        render();
+    }
+
+    function togglePriorityDraft() {
+        isPriorityDraft = !isPriorityDraft;
+        document.getElementById('starBtn').innerText = isPriorityDraft ? '★' : '☆';
+        document.getElementById('starBtn').style.color = isPriorityDraft ? 'var(--star)' : '#2f3542';
+    }
+
+    function addItem() {
+        const name = document.getElementById('itemName').value;
+        const amount = document.getElementById('itemAmount').value;
+        const cat = document.getElementById('itemCat').value;
+        if(!name) return;
+        items.push({ id: Date.now(), name, amount: amount || '1', category: cat, done: false, priority: isPriorityDraft });
+        isPriorityDraft = false;
+        document.getElementById('starBtn').innerText = '☆';
+        document.getElementById('starBtn').style.color = '#2f3542';
+        document.getElementById('itemName').value = '';
+        document.getElementById('itemAmount').value = '';
+        save();
+    }
+
+    function save() { localStorage.setItem('ultraFinalMarketDataV2', JSON.stringify(items)); render(); }
+
+    function shareList() {
+        let text = `🛒 ${langUI[currentLang].title}\n`;
+        items.forEach(i => text += `${i.done ? '✅' : '⬜'} ${i.priority ? '⭐ ' : ''}${i.name} (${i.amount})\n`);
+        navigator.clipboard.writeText(text);
+        alert(langUI[currentLang].copied);
+    }
+
+    function render() {
+        const container = document.getElementById('listDisplay');
+        const searchInput = document.getElementById('search').value.toLowerCase();
+        container.innerHTML = '';
+        const activeCats = [...new Set(items.map(i => i.category))];
+        activeCats.forEach(catKey => {
+            const catItems = items.filter(i => i.category === catKey && i.name.toLowerCase().includes(searchInput));
+            if(catItems.length === 0) return;
+            const section = document.createElement('div');
+            section.className = 'category-group';
+            section.innerHTML = `
+                <div class="cat-header">
+                    <span class="cat-title" style="color:${categories[catKey].color}">${categories[catKey][currentLang]}</span>
+                    <span class="clean-cat" onclick="items=items.filter(i=>!(i.category==='${catKey}'&&i.done)); save();">${langUI[currentLang].clean}</span>
+                </div>
+            `;
+            catItems.sort((a,b) => b.priority - a.priority).forEach(item => {
+                const div = document.createElement('div');
+                div.className = `item-card ${item.done ? 'done' : ''} ${item.priority ? 'priority' : ''}`;
+                div.style.borderLeftColor = categories[catKey].color;
+                div.onclick = () => { item.done = !item.done; save(); };
+                div.innerHTML = `
+                    <div style="display:flex; align-items:center;">
+                        <span class="star-icon ${item.priority ? 'active' : ''}">★</span>
+                        <div>
+                            <div class="item-name" style="font-weight:bold">${item.name}</div>
+                            <small>${item.amount}</small>
+                        </div>
+                    </div>
+                    <div class="delete-btn" onclick="event.stopPropagation(); items=items.filter(i=>i.id!==${item.id}); save();">✕</div>
+                `;
+                section.appendChild(div);
+            });
+            container.appendChild(section);
+        });
+        const done = items.filter(i => i.done).length;
+        document.getElementById('progress').style.width = items.length ? (done/items.length)*100 + '%' : '0%';
+    }
+
+    updateUI();
+</script>
+</body>
+</html>
